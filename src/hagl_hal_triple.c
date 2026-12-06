@@ -42,19 +42,19 @@ valid.
 */
 
 #include "sdkconfig.h"
-#include "hagl_hal.h"
 
 #ifdef CONFIG_HAGL_HAL_USE_TRIPLE_BUFFERING
 
+#include <esp_heap_caps.h>
+#include <esp_log.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
-#include <esp_log.h>
-#include <esp_heap_caps.h>
-#include <string.h>
-#include <mipi_display.h>
-#include <hagl/bitmap.h>
 #include <hagl.h>
+#include <hagl/bitmap.h>
+#include <mipi_display.h>
+#include <string.h>
 
+#include "hagl_hal.h"
 
 static uint8_t *buffer1;
 static uint8_t *buffer2;
@@ -64,9 +64,7 @@ static hagl_bitmap_t bb;
 static spi_device_handle_t spi;
 static const char *TAG = "hagl_esp_mipi";
 
-static size_t
-flush(const void *self)
-{
+static size_t flush(const void *self) {
     const hagl_backend_t *backend = self;
     uint8_t *buffer = bb.buffer;
 
@@ -76,42 +74,34 @@ flush(const void *self)
         bb.buffer = backend->buffer;
     }
 
-    return mipi_display_write(spi, 0, 0, bb.width, bb.height, (uint8_t *) buffer);
+    return mipi_display_write(spi, 0, 0, bb.width, bb.height, (uint8_t *)buffer);
 }
 
-static void
-put_pixel(const void *self, int16_t x0, int16_t y0, hagl_color_t color)
-{
+static void put_pixel(const void *self, int16_t x0, int16_t y0, hagl_color_t color) {
     bb.put_pixel(&bb, x0, y0, color);
 }
 
-static hagl_color_t
-get_pixel(const void *self, int16_t x0, int16_t y0)
-{
+static hagl_color_t get_pixel(const void *self, int16_t x0, int16_t y0) {
     return bb.get_pixel(&bb, x0, y0);
 }
 
-static void
-blit_xy(const void *self, int16_t x0, int16_t y0, const void *src)
-{
+static void blit_xy(const void *self, int16_t x0, int16_t y0, const void *src) {
     bb.blit_xy(&bb, x0, y0, src);
 }
 
-static void
-blit_xywh(const void *self, int16_t x0, int16_t y0, uint16_t w, uint16_t h, const void *src)
-{
+static void blit_xywh(
+    const void *self, int16_t x0, int16_t y0, uint16_t w, uint16_t h, const void *src
+) {
     bb.blit_xywh(&bb, x0, y0, w, h, src);
 }
 
 static void
-line_xyw(const void *self, int16_t x0, int16_t y0, uint16_t width, hagl_color_t color)
-{
+line_xyw(const void *self, int16_t x0, int16_t y0, uint16_t width, hagl_color_t color) {
     bb.line_xyw(&bb, x0, y0, width, color);
 }
 
 static void
-line_xyh(const void *self, int16_t x0, int16_t y0, uint16_t height, hagl_color_t color)
-{
+line_xyh(const void *self, int16_t x0, int16_t y0, uint16_t height, hagl_color_t color) {
     bb.line_xyh(&bb, x0, y0, height, color);
 }
 
@@ -127,9 +117,7 @@ line_xyh(const void *self, int16_t x0, int16_t y0, uint16_t height, hagl_color_t
 //     }
 // }
 
-void
-hagl_hal_init(hagl_backend_t *backend)
-{
+void hagl_hal_init(hagl_backend_t *backend) {
     mipi_display_init(&spi);
 
     ESP_LOGI(TAG, "Triple buffering mode");
@@ -143,10 +131,10 @@ hagl_hal_init(hagl_backend_t *backend)
     );
     // heap_caps_print_heap_info(MALLOC_CAP_DMA | MALLOC_CAP_32BIT);
 
-    buffer1 = (uint8_t *) heap_caps_malloc(
-            BITMAP_SIZE(DISPLAY_WIDTH, DISPLAY_HEIGHT, DISPLAY_DEPTH),
-            MALLOC_CAP_DMA | MALLOC_CAP_32BIT
-        );
+    buffer1 = (uint8_t *)heap_caps_malloc(
+        BITMAP_SIZE(DISPLAY_WIDTH, DISPLAY_HEIGHT, DISPLAY_DEPTH),
+        MALLOC_CAP_DMA | MALLOC_CAP_32BIT
+    );
     if (NULL == buffer1) {
         ESP_LOGE(TAG, "Failed to alloc buffer 1.");
     } else {
@@ -164,10 +152,10 @@ hagl_hal_init(hagl_backend_t *backend)
     );
     // heap_caps_print_heap_info(MALLOC_CAP_DMA | MALLOC_CAP_32BIT);
 
-    buffer2 = (uint8_t *) heap_caps_malloc(
-            BITMAP_SIZE(DISPLAY_WIDTH, DISPLAY_HEIGHT, DISPLAY_DEPTH),
-            MALLOC_CAP_DMA | MALLOC_CAP_32BIT
-        );
+    buffer2 = (uint8_t *)heap_caps_malloc(
+        BITMAP_SIZE(DISPLAY_WIDTH, DISPLAY_HEIGHT, DISPLAY_DEPTH),
+        MALLOC_CAP_DMA | MALLOC_CAP_32BIT
+    );
 
     if (NULL == buffer2) {
         ESP_LOGE(TAG, "Failed to alloc buffer 2.");
@@ -189,7 +177,9 @@ hagl_hal_init(hagl_backend_t *backend)
     backend->blit_xywh = blit_xywh;
     backend->flush = flush;
 
-    hagl_bitmap_init(&bb, backend->width, backend->height, backend->depth, backend->buffer);
+    hagl_bitmap_init(
+        &bb, backend->width, backend->height, backend->depth, backend->buffer
+    );
 }
 
 #endif /* #ifdef CONFIG_HAGL_HAL_USE_TRIPLE_BUFFERING */

@@ -38,6 +38,7 @@ SPDX-License-Identifier: MIT
 extern "C" {
 #endif
 
+/* clang-format off */
 #define MIPI_DCS_NOP                        0x00
 #define MIPI_DCS_SOFT_RESET                 0x01
 #define MIPI_DCS_GET_COMPRESSION_MODE       0x03
@@ -110,6 +111,7 @@ extern "C" {
 #define MIPI_DCS_ADDRESS_MODE_LATCH_RL      0x04 /* Does not affect image */
 #define MIPI_DCS_ADDRESS_MODE_FLIP_X        0x02
 #define MIPI_DCS_ADDRESS_MODE_FLIP_Y        0x01
+/* clang-format on */
 
 #ifdef __cplusplus
 }
