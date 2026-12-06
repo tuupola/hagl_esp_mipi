@@ -42,30 +42,31 @@ SPDX-License-Identifier: MIT
 extern "C" {
 #endif
 
-#include <stdint.h>
 #include <driver/spi_master.h>
+#include <stdint.h>
 
-#include "sdkconfig.h"
 #include "hagl_hal.h"
+#include "sdkconfig.h"
 
 #if CONFIG_IDF_TARGET_ESP32S3
-#define SPI_MAX_TRANSFER_SIZE   (32768)
+#define SPI_MAX_TRANSFER_SIZE (32768)
 #else
-#define SPI_MAX_TRANSFER_SIZE   (4092)
+#define SPI_MAX_TRANSFER_SIZE (4092)
 #endif
 
-#define MIPI_DISPLAY_ADDRESS_MODE ( \
-    CONFIG_MIPI_DCS_ADDRESS_MODE_MIRROR_Y | \
-    CONFIG_MIPI_DCS_ADDRESS_MODE_MIRROR_X | \
-    CONFIG_MIPI_DCS_ADDRESS_MODE_SWAP_XY | \
-    CONFIG_MIPI_DCS_ADDRESS_MODE_FLIP_X | \
-    CONFIG_MIPI_DCS_ADDRESS_MODE_FLIP_Y | \
-    CONFIG_MIPI_DCS_ADDRESS_MODE_BGR \
-)
+#define MIPI_DISPLAY_ADDRESS_MODE                                                    \
+    (CONFIG_MIPI_DCS_ADDRESS_MODE_MIRROR_Y | CONFIG_MIPI_DCS_ADDRESS_MODE_MIRROR_X | \
+     CONFIG_MIPI_DCS_ADDRESS_MODE_SWAP_XY | CONFIG_MIPI_DCS_ADDRESS_MODE_FLIP_X |    \
+     CONFIG_MIPI_DCS_ADDRESS_MODE_FLIP_Y | CONFIG_MIPI_DCS_ADDRESS_MODE_BGR)
 
 void mipi_display_init(spi_device_handle_t *spi);
-size_t mipi_display_write(spi_device_handle_t spi, uint16_t x1, uint16_t y1, uint16_t w, uint16_t h, const uint8_t *buffer);
-void mipi_display_ioctl(spi_device_handle_t spi, uint8_t command, uint8_t *data, size_t size);
+size_t mipi_display_write(
+    spi_device_handle_t spi, uint16_t x1, uint16_t y1, uint16_t w, uint16_t h,
+    const uint8_t *buffer
+);
+void mipi_display_ioctl(
+    spi_device_handle_t spi, uint8_t command, uint8_t *data, size_t size
+);
 void mipi_display_close(spi_device_handle_t spi);
 
 #ifdef __cplusplus

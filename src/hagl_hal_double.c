@@ -42,16 +42,17 @@ valid.
 */
 
 #include "sdkconfig.h"
-#include "hagl_hal.h"
 
+#include <esp_heap_caps.h>
+#include <esp_log.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
-#include <esp_log.h>
-#include <esp_heap_caps.h>
-#include <string.h>
-#include <mipi_display.h>
-#include <hagl/bitmap.h>
 #include <hagl.h>
+#include <hagl/bitmap.h>
+#include <string.h>
+
+#include "hagl_hal.h"
+#include "mipi_display.h"
 
 #ifdef CONFIG_HAGL_HAL_USE_DOUBLE_BUFFERING
 #ifdef CONFIG_HAGL_HAL_LOCK_WHEN_FLUSHING
@@ -64,25 +65,21 @@ static hagl_bitmap_t bb;
 static spi_device_handle_t spi;
 static const char *TAG = "hagl_esp_mipi";
 
-static size_t
-flush(const void *self)
-{
+static size_t flush(const void *self) {
 #ifdef CONFIG_HAGL_HAL_LOCK_WHEN_FLUSHING
     size_t size = 0;
     /* Flush the whole back buffer with locking. */
     xSemaphoreTake(mutex, portMAX_DELAY);
-    size = mipi_display_write(spi, 0, 0, bb.width, bb.height, (uint8_t *) bb.buffer);
+    size = mipi_display_write(spi, 0, 0, bb.width, bb.height, (uint8_t *)bb.buffer);
     xSemaphoreGive(mutex);
     return size;
 #else
     /* Flush the whole back buffer. */
-    return mipi_display_write(spi, 0, 0, bb.width, bb.height, (uint8_t *) bb.buffer);
+    return mipi_display_write(spi, 0, 0, bb.width, bb.height, (uint8_t *)bb.buffer);
 #endif /* CONFIG_HAGL_HAL_LOCK_WHEN_FLUSHING */
 }
 
-static void
-put_pixel(const void *self, int16_t x0, int16_t y0, hagl_color_t color)
-{
+static void put_pixel(const void *self, int16_t x0, int16_t y0, hagl_color_t color) {
 #ifdef CONFIG_HAGL_HAL_LOCK_WHEN_FLUSHING
     xSemaphoreTake(mutex, portMAX_DELAY);
 #endif /* CONFIG_HAGL_HAL_LOCK_WHEN_FLUSHING */
@@ -92,15 +89,11 @@ put_pixel(const void *self, int16_t x0, int16_t y0, hagl_color_t color)
 #endif /* CONFIG_HAGL_HAL_LOCK_WHEN_FLUSHING */
 }
 
-static hagl_color_t
-get_pixel(const void *self, int16_t x0, int16_t y0)
-{
+static hagl_color_t get_pixel(const void *self, int16_t x0, int16_t y0) {
     return bb.get_pixel(&bb, x0, y0);
 }
 
-static void
-blit_xy(const void *self, int16_t x0, int16_t y0, const void *src)
-{
+static void blit_xy(const void *self, int16_t x0, int16_t y0, const void *src) {
 #ifdef CONFIG_HAGL_HAL_LOCK_WHEN_FLUSHING
     xSemaphoreTake(mutex, portMAX_DELAY);
 #endif /* CONFIG_HAGL_HAL_LOCK_WHEN_FLUSHING */
@@ -110,9 +103,9 @@ blit_xy(const void *self, int16_t x0, int16_t y0, const void *src)
 #endif /* CONFIG_HAGL_HAL_LOCK_WHEN_FLUSHING */
 }
 
-static void
-blit_xywh(const void *self, int16_t x0, int16_t y0, uint16_t w, uint16_t h, const void *src)
-{
+static void blit_xywh(
+    const void *self, int16_t x0, int16_t y0, uint16_t w, uint16_t h, const void *src
+) {
 #ifdef CONFIG_HAGL_HAL_LOCK_WHEN_FLUSHING
     xSemaphoreTake(mutex, portMAX_DELAY);
 #endif /* CONFIG_HAGL_HAL_LOCK_WHEN_FLUSHING */
@@ -123,8 +116,7 @@ blit_xywh(const void *self, int16_t x0, int16_t y0, uint16_t w, uint16_t h, cons
 }
 
 static void
-line_xyw(const void *self, int16_t x0, int16_t y0, uint16_t width, hagl_color_t color)
-{
+line_xyw(const void *self, int16_t x0, int16_t y0, uint16_t width, hagl_color_t color) {
 #ifdef CONFIG_HAGL_HAL_LOCK_WHEN_FLUSHING
     xSemaphoreTake(mutex, portMAX_DELAY);
 #endif /* CONFIG_HAGL_HAL_LOCK_WHEN_FLUSHING */
@@ -135,8 +127,7 @@ line_xyw(const void *self, int16_t x0, int16_t y0, uint16_t width, hagl_color_t 
 }
 
 static void
-line_xyh(const void *self, int16_t x0, int16_t y0, uint16_t height, hagl_color_t color)
-{
+line_xyh(const void *self, int16_t x0, int16_t y0, uint16_t height, hagl_color_t color) {
 #ifdef CONFIG_HAGL_HAL_LOCK_WHEN_FLUSHING
     xSemaphoreTake(mutex, portMAX_DELAY);
 #endif /* CONFIG_HAGL_HAL_LOCK_WHEN_FLUSHING */
@@ -162,9 +153,7 @@ line_xyh(const void *self, int16_t x0, int16_t y0, uint16_t height, hagl_color_t
 // #endif /* CONFIG_HAGL_HAL_LOCK_WHEN_FLUSHING */
 // }
 
-void
-hagl_hal_init(hagl_backend_t *backend)
-{
+void hagl_hal_init(hagl_backend_t *backend) {
     mipi_display_init(&spi);
 #ifdef CONFIG_HAGL_HAL_LOCK_WHEN_FLUSHING
     mutex = xSemaphoreCreateMutex();
@@ -175,10 +164,9 @@ hagl_hal_init(hagl_backend_t *backend)
         heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_32BIT)
     );
 
-    backend->buffer = (uint8_t *) heap_caps_malloc(
-            BITMAP_SIZE(DISPLAY_WIDTH, DISPLAY_HEIGHT, DISPLAY_DEPTH),
-            MALLOC_CAP_DMA
-        );
+    backend->buffer = (uint8_t *)heap_caps_malloc(
+        BITMAP_SIZE(DISPLAY_WIDTH, DISPLAY_HEIGHT, DISPLAY_DEPTH), MALLOC_CAP_DMA
+    );
     if (NULL == backend->buffer) {
         ESP_LOGE(TAG, "NO BUFFER");
     };
@@ -201,7 +189,9 @@ hagl_hal_init(hagl_backend_t *backend)
     backend->blit_xywh = blit_xywh;
     backend->flush = flush;
 
-    hagl_bitmap_init(&bb, backend->width, backend->height, backend->depth, backend->buffer);
+    hagl_bitmap_init(
+        &bb, backend->width, backend->height, backend->depth, backend->buffer
+    );
 }
 
 #endif /* CONFIG_HAGL_HAL_USE_DOUBLE_BUFFERING */

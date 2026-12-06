@@ -41,40 +41,37 @@ valid.
 */
 
 #include "sdkconfig.h"
-#include "hagl_hal.h"
 
 #ifdef CONFIG_HAGL_HAL_NO_BUFFERING
 
+#include <esp_heap_caps.h>
+#include <esp_log.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
-#include <esp_log.h>
-#include <esp_heap_caps.h>
-#include <string.h>
-#include <mipi_display.h>
-#include <hagl/bitmap.h>
 #include <hagl.h>
+#include <hagl/bitmap.h>
+#include <mipi_display.h>
+#include <string.h>
 
+#include "hagl_hal.h"
 
 static spi_device_handle_t spi;
 static const char *TAG = "hagl_esp_mipi";
 
-static void
-put_pixel(const void *self, int16_t x0, int16_t y0, hagl_color_t color)
-{
-    mipi_display_write(spi, x0, y0, 1, 1, (uint8_t *) &color);
+static void put_pixel(const void *self, int16_t x0, int16_t y0, hagl_color_t color) {
+    mipi_display_write(spi, x0, y0, 1, 1, (uint8_t *)&color);
 }
 
-static void
-blit_xy(const void *self, int16_t x0, int16_t y0, const void *src)
-{
+static void blit_xy(const void *self, int16_t x0, int16_t y0, const void *src) {
     const hagl_bitmap_t *bitmap = src;
 
-    mipi_display_write(spi, x0, y0, bitmap->width, bitmap->height, (uint8_t *) bitmap->buffer);
+    mipi_display_write(
+        spi, x0, y0, bitmap->width, bitmap->height, (uint8_t *)bitmap->buffer
+    );
 }
 
 static void
-line_xyw(const void *self, int16_t x0, int16_t y0, uint16_t width, hagl_color_t color)
-{
+line_xyw(const void *self, int16_t x0, int16_t y0, uint16_t width, hagl_color_t color) {
     static hagl_color_t line[DISPLAY_WIDTH];
     hagl_color_t *ptr = line;
     uint16_t height = 1;
@@ -83,12 +80,11 @@ line_xyw(const void *self, int16_t x0, int16_t y0, uint16_t width, hagl_color_t 
         *(ptr++) = color;
     }
 
-    mipi_display_write(spi, x0, y0, width, height, (uint8_t *) line);
+    mipi_display_write(spi, x0, y0, width, height, (uint8_t *)line);
 }
 
 static void
-line_xyh(const void *self, int16_t x0, int16_t y0, uint16_t height, hagl_color_t color)
-{
+line_xyh(const void *self, int16_t x0, int16_t y0, uint16_t height, hagl_color_t color) {
     static hagl_color_t line[DISPLAY_HEIGHT];
     hagl_color_t *ptr = line;
     uint16_t width = 1;
@@ -97,12 +93,10 @@ line_xyh(const void *self, int16_t x0, int16_t y0, uint16_t height, hagl_color_t
         *(ptr++) = color;
     }
 
-    mipi_display_write(spi, x0, y0, width, height, (uint8_t *) line);
+    mipi_display_write(spi, x0, y0, width, height, (uint8_t *)line);
 }
 
-void
-hagl_hal_init(hagl_backend_t *backend)
-{
+void hagl_hal_init(hagl_backend_t *backend) {
     mipi_display_init(&spi);
 
     backend->width = MIPI_DISPLAY_WIDTH;

@@ -35,37 +35,33 @@ SPDX-License-Identifier: MIT
 
 */
 
+#include "sdkconfig.h"
+
+#include <driver/gpio.h>
+#include <driver/ledc.h>
+#include <driver/spi_master.h>
+#include <esp_log.h>
+#include <esp_rom_gpio.h>
+#include <esp_system.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/semphr.h>
+#include <freertos/task.h>
+#include <soc/gpio_struct.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include <freertos/FreeRTOS.h>
-#include <freertos/semphr.h>
-#include <freertos/task.h>
-#include <esp_system.h>
-#include <driver/spi_master.h>
-#include <driver/ledc.h>
-#include <soc/gpio_struct.h>
-#include <driver/gpio.h>
-#include <esp_log.h>
-#include <esp_rom_gpio.h>
-
-#include "sdkconfig.h"
 #include "mipi_dcs.h"
 #include "mipi_display.h"
 
 static const char *TAG = "mipi_display";
 static SemaphoreHandle_t mutex;
 
-static inline int
-min(int a, int b)
-{
+static inline int min(int a, int b) {
     return (a > b) ? b : a;
 }
 
-static void
-mipi_display_write_command(spi_device_handle_t spi, const uint8_t command)
-{
+static void mipi_display_write_command(spi_device_handle_t spi, const uint8_t command) {
     spi_transaction_t transaction = {
         .length = 8,
         .flags = SPI_TRANS_USE_TXDATA,
@@ -80,8 +76,7 @@ mipi_display_write_command(spi_device_handle_t spi, const uint8_t command)
 }
 
 static void
-mipi_display_write_data(spi_device_handle_t spi, const uint8_t *data, size_t length)
-{
+mipi_display_write_data(spi_device_handle_t spi, const uint8_t *data, size_t length) {
     if (0 == length) {
         return;
     };
@@ -93,9 +88,7 @@ mipi_display_write_data(spi_device_handle_t spi, const uint8_t *data, size_t len
         size_t chunk = min(SPI_MAX_TRANSFER_SIZE, length - i);
 
         spi_transaction_t transaction = {
-            .length = chunk * 8,
-            .tx_buffer = data + i,
-            .rx_buffer = NULL
+            .length = chunk * 8, .tx_buffer = data + i, .rx_buffer = NULL
         };
 
         ESP_ERROR_CHECK(spi_device_polling_transmit(spi, &transaction));
@@ -105,15 +98,14 @@ mipi_display_write_data(spi_device_handle_t spi, const uint8_t *data, size_t len
 }
 
 static void
-mipi_display_read_data(spi_device_handle_t spi, uint8_t *data, size_t length)
-{
+mipi_display_read_data(spi_device_handle_t spi, uint8_t *data, size_t length) {
     if (0 == length) {
         return;
     };
 
     spi_transaction_t transaction = {
         .length = 0, /* no tx */
-        .rxlength = length * 8,/* length in bits */
+        .rxlength = length * 8, /* length in bits */
         .rx_buffer = data,
     };
 
@@ -123,9 +115,9 @@ mipi_display_read_data(spi_device_handle_t spi, uint8_t *data, size_t length)
     ESP_ERROR_CHECK(spi_device_polling_transmit(spi, &transaction));
 }
 
-static void
-mipi_display_set_address(spi_device_handle_t spi, uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2)
-{
+static void mipi_display_set_address(
+    spi_device_handle_t spi, uint16_t x1, uint16_t y1, uint16_t x2, uint16_t y2
+) {
     uint8_t data[4];
     static uint16_t prev_x1, prev_x2, prev_y1, prev_y2;
 
@@ -163,9 +155,10 @@ mipi_display_set_address(spi_device_handle_t spi, uint16_t x1, uint16_t y1, uint
     mipi_display_write_command(spi, MIPI_DCS_WRITE_MEMORY_START);
 }
 
-size_t
-mipi_display_write(spi_device_handle_t spi, uint16_t x1, uint16_t y1, uint16_t w, uint16_t h, const uint8_t *buffer)
-{
+size_t mipi_display_write(
+    spi_device_handle_t spi, uint16_t x1, uint16_t y1, uint16_t w, uint16_t h,
+    const uint8_t *buffer
+) {
     if (0 == w || 0 == h) {
         return 0;
     }
@@ -184,9 +177,7 @@ mipi_display_write(spi_device_handle_t spi, uint16_t x1, uint16_t y1, uint16_t w
     return size;
 }
 
-static void
-mipi_display_spi_master_init(spi_device_handle_t *spi)
-{
+static void mipi_display_spi_master_init(spi_device_handle_t *spi) {
     spi_bus_config_t buscfg = {
         .miso_io_num = CONFIG_MIPI_DISPLAY_PIN_MISO,
         .mosi_io_num = CONFIG_MIPI_DISPLAY_PIN_MOSI,
@@ -206,15 +197,15 @@ mipi_display_spi_master_init(spi_device_handle_t *spi)
     };
 
     /* ESP32S2 requires DMA channel to match the SPI host. */
-    ESP_ERROR_CHECK(spi_bus_initialize(CONFIG_MIPI_DISPLAY_SPI_HOST, &buscfg, SPI_DMA_CH_AUTO));
+    ESP_ERROR_CHECK(
+        spi_bus_initialize(CONFIG_MIPI_DISPLAY_SPI_HOST, &buscfg, SPI_DMA_CH_AUTO)
+    );
     ESP_ERROR_CHECK(spi_bus_add_device(CONFIG_MIPI_DISPLAY_SPI_HOST, &devcfg, spi));
 
     ESP_LOGI(TAG, "SPI_MAX_TRANSFER_SIZE: %d", SPI_MAX_TRANSFER_SIZE);
 }
 
-void
-mipi_display_init(spi_device_handle_t *spi)
-{
+void mipi_display_init(spi_device_handle_t *spi) {
     mutex = xSemaphoreCreateMutex();
 
 #if CONFIG_MIPI_DISPLAY_PIN_CS > 0
@@ -246,10 +237,10 @@ mipi_display_init(spi_device_handle_t *spi)
     vTaskDelay(200 / portTICK_PERIOD_MS);
 
     mipi_display_write_command(*spi, MIPI_DCS_SET_ADDRESS_MODE);
-    mipi_display_write_data(*spi, &(uint8_t) {MIPI_DISPLAY_ADDRESS_MODE}, 1);
+    mipi_display_write_data(*spi, &(uint8_t){MIPI_DISPLAY_ADDRESS_MODE}, 1);
 
     mipi_display_write_command(*spi, MIPI_DCS_SET_PIXEL_FORMAT);
-    mipi_display_write_data(*spi, &(uint8_t) {CONFIG_MIPI_DISPLAY_PIXEL_FORMAT}, 1);
+    mipi_display_write_data(*spi, &(uint8_t){CONFIG_MIPI_DISPLAY_PIXEL_FORMAT}, 1);
 
 #ifdef CONFIG_MIPI_DISPLAY_INVERT
     mipi_display_write_command(*spi, MIPI_DCS_ENTER_INVERT_MODE);
@@ -285,12 +276,12 @@ mipi_display_init(spi_device_handle_t *spi)
     ledc_timer_config(&timercfg);
 
     ledc_channel_config_t channelcfg = {
-        .channel    = LEDC_CHANNEL_0,
-        .duty       = CONFIG_MIPI_DISPLAY_PWM_BL,
-        .gpio_num   = CONFIG_MIPI_DISPLAY_PIN_BL,
+        .channel = LEDC_CHANNEL_0,
+        .duty = CONFIG_MIPI_DISPLAY_PWM_BL,
+        .gpio_num = CONFIG_MIPI_DISPLAY_PIN_BL,
         .speed_mode = LEDC_LOW_SPEED_MODE,
-        .hpoint     = 0,
-        .timer_sel  = LEDC_TIMER_0,
+        .hpoint = 0,
+        .timer_sel = LEDC_TIMER_0,
     };
 
     ledc_channel_config(&channelcfg);
@@ -301,9 +292,9 @@ mipi_display_init(spi_device_handle_t *spi)
     spi_device_acquire_bus(*spi, portMAX_DELAY);
 }
 
-void
-mipi_display_ioctl(spi_device_handle_t spi, const uint8_t command, uint8_t *data, size_t size)
-{
+void mipi_display_ioctl(
+    spi_device_handle_t spi, const uint8_t command, uint8_t *data, size_t size
+) {
     xSemaphoreTake(mutex, portMAX_DELAY);
 
     switch (command) {
@@ -336,8 +327,6 @@ mipi_display_ioctl(spi_device_handle_t spi, const uint8_t command, uint8_t *data
     xSemaphoreGive(mutex);
 }
 
-void
-mipi_display_close(spi_device_handle_t spi)
-{
+void mipi_display_close(spi_device_handle_t spi) {
     spi_device_release_bus(spi);
 }
